@@ -1,0 +1,425 @@
+-- ===== by nln Scripts =====
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "NLNSplash"
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = PlayerGui
+
+local Frame = Instance.new("Frame")
+Frame.AnchorPoint = Vector2.new(0.5, 0.5)
+Frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+Frame.Size = UDim2.new(0, 280, 0, 70)
+Frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Frame.BackgroundTransparency = 1
+Frame.BorderSizePixel = 0
+Frame.Parent = ScreenGui
+
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 12)
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Parent = Frame
+Stroke.Color = Color3.fromRGB(170, 0, 255)
+Stroke.Thickness = 2
+Stroke.Transparency = 1
+
+local Text = Instance.new("TextLabel")
+Text.Parent = Frame
+Text.Size = UDim2.fromScale(1, 1)
+Text.BackgroundTransparency = 1
+Text.Text = "by nln"
+Text.Font = Enum.Font.GothamBold
+Text.TextScaled = true
+Text.TextColor3 = Color3.fromRGB(170, 0, 255)
+Text.TextTransparency = 1
+
+TweenService:Create(Frame, TweenInfo.new(0.35), {BackgroundTransparency = 0.2}):Play()
+TweenService:Create(Stroke, TweenInfo.new(0.35), {Transparency = 0}):Play()
+TweenService:Create(Text, TweenInfo.new(0.35), {TextTransparency = 0}):Play()
+
+task.wait(2)
+
+TweenService:Create(Frame, TweenInfo.new(0.35), {BackgroundTransparency = 1}):Play()
+TweenService:Create(Stroke, TweenInfo.new(0.35), {Transparency = 1}):Play()
+TweenService:Create(Text, TweenInfo.new(0.35), {TextTransparency = 1}):Play()
+
+task.wait(0.4)
+ScreenGui:Destroy()
+
+task.wait(0.1)
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Config
+local RETURN_KEY = Enum.KeyCode.X -- default, changeable in panel
+local PANEL_SIZE = UDim2.new(0, 220, 0, 320)
+local MINI_SIZE = UDim2.new(0, 40, 0, 40)
+
+-- State
+local lastPosition = nil
+local isMinimized = false
+local isDragging = false
+local dragStart = nil
+local startPos = nil
+local waitingForKey = false
+local returnHeld = false
+
+-- Cleanup old GUI if exists
+local oldGui = PlayerGui:FindFirstChild("TeleportPanel_nln")
+if oldGui then
+    oldGui:Destroy()
+end
+
+-- Main ScreenGui
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "TeleportPanel_nln"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+
+-- Main Frame
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = PANEL_SIZE
+MainFrame.Position = UDim2.new(0.5, -110, 0.3, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = MainFrame
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = Color3.fromRGB(160, 32, 240)
+UIStroke.Thickness = 2
+UIStroke.Parent = MainFrame
+
+-- Title Bar
+local TitleBar = Instance.new("Frame")
+TitleBar.Name = "TitleBar"
+TitleBar.Size = UDim2.new(1, 0, 0, 28)
+TitleBar.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+TitleBar.BorderSizePixel = 0
+TitleBar.Parent = MainFrame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 8)
+TitleCorner.Parent = TitleBar
+
+local TitleFix = Instance.new("Frame")
+TitleFix.Size = UDim2.new(1, 0, 0, 10)
+TitleFix.Position = UDim2.new(0, 0, 1, -10)
+TitleFix.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+TitleFix.BorderSizePixel = 0
+TitleFix.Parent = TitleBar
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Name = "Title"
+TitleLabel.Size = UDim2.new(1, -40, 1, 0)
+TitleLabel.Position = UDim2.new(0, 8, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "by nln"
+TitleLabel.TextColor3 = Color3.fromRGB(200, 160, 255)
+TitleLabel.TextSize = 14
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Parent = TitleBar
+
+-- Minimize Button
+local MinBtn = Instance.new("TextButton")
+MinBtn.Name = "Minimize"
+MinBtn.Size = UDim2.new(0, 24, 0, 24)
+MinBtn.Position = UDim2.new(1, -28, 0, 2)
+MinBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+MinBtn.Text = "-"
+MinBtn.TextColor3 = Color3.fromRGB(200, 160, 255)
+MinBtn.TextSize = 18
+MinBtn.Font = Enum.Font.GothamBold
+MinBtn.Parent = TitleBar
+
+local MinCorner = Instance.new("UICorner")
+MinCorner.CornerRadius = UDim.new(0, 4)
+MinCorner.Parent = MinBtn
+
+-- Content Frame
+local Content = Instance.new("Frame")
+Content.Name = "Content"
+Content.Size = UDim2.new(1, -12, 1, -100)
+Content.Position = UDim2.new(0, 6, 0, 34)
+Content.BackgroundTransparency = 1
+Content.Parent = MainFrame
+
+-- Player List ScrollingFrame
+local Scrolling = Instance.new("ScrollingFrame")
+Scrolling.Name = "PlayerList"
+Scrolling.Size = UDim2.new(1, 0, 1, 0)
+Scrolling.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Scrolling.BorderSizePixel = 0
+Scrolling.ScrollBarThickness = 4
+Scrolling.ScrollBarImageColor3 = Color3.fromRGB(160, 32, 240)
+Scrolling.CanvasSize = UDim2.new(0, 0, 0, 0)
+Scrolling.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Scrolling.Parent = Content
+
+local ListCorner = Instance.new("UICorner")
+ListCorner.CornerRadius = UDim.new(0, 6)
+ListCorner.Parent = Scrolling
+
+local ListLayout = Instance.new("UIListLayout")
+ListLayout.SortOrder = Enum.SortOrder.Name
+ListLayout.Padding = UDim.new(0, 4)
+ListLayout.Parent = Scrolling
+
+local ListPadding = Instance.new("UIPadding")
+ListPadding.PaddingTop = UDim.new(0, 4)
+ListPadding.PaddingBottom = UDim.new(0, 4)
+ListPadding.PaddingLeft = UDim.new(0, 4)
+ListPadding.PaddingRight = UDim.new(0, 4)
+ListPadding.Parent = Scrolling
+
+-- Keybind section
+local KeyFrame = Instance.new("Frame")
+KeyFrame.Name = "KeybindFrame"
+KeyFrame.Size = UDim2.new(1, -12, 0, 56)
+KeyFrame.Position = UDim2.new(0, 6, 1, -62)
+KeyFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+KeyFrame.BorderSizePixel = 0
+KeyFrame.Parent = MainFrame
+
+local KeyCorner = Instance.new("UICorner")
+KeyCorner.CornerRadius = UDim.new(0, 6)
+KeyCorner.Parent = KeyFrame
+
+local KeyInfo = Instance.new("TextLabel")
+KeyInfo.Name = "KeyInfo"
+KeyInfo.Size = UDim2.new(1, -10, 0, 18)
+KeyInfo.Position = UDim2.new(0, 5, 0, 4)
+KeyInfo.BackgroundTransparency = 1
+KeyInfo.Text = "Return keybind (hold)"
+KeyInfo.TextColor3 = Color3.fromRGB(160, 140, 200)
+KeyInfo.TextSize = 11
+KeyInfo.Font = Enum.Font.Gotham
+KeyInfo.TextXAlignment = Enum.TextXAlignment.Left
+KeyInfo.Parent = KeyFrame
+
+local KeyBtn = Instance.new("TextButton")
+KeyBtn.Name = "KeybindButton"
+KeyBtn.Size = UDim2.new(1, -10, 0, 26)
+KeyBtn.Position = UDim2.new(0, 5, 0, 24)
+KeyBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+KeyBtn.Text = "Key: X"
+KeyBtn.TextColor3 = Color3.fromRGB(200, 160, 255)
+KeyBtn.TextSize = 13
+KeyBtn.Font = Enum.Font.GothamBold
+KeyBtn.Parent = KeyFrame
+
+local KeyBtnCorner = Instance.new("UICorner")
+KeyBtnCorner.CornerRadius = UDim.new(0, 4)
+KeyBtnCorner.Parent = KeyBtn
+
+-- Mini Button (when minimized)
+local MiniBtn = Instance.new("TextButton")
+MiniBtn.Name = "MiniRestore"
+MiniBtn.Size = MINI_SIZE
+MiniBtn.Position = MainFrame.Position
+MiniBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MiniBtn.Text = "TP"
+MiniBtn.TextColor3 = Color3.fromRGB(200, 160, 255)
+MiniBtn.TextSize = 14
+MiniBtn.Font = Enum.Font.GothamBold
+MiniBtn.Visible = false
+MiniBtn.Parent = ScreenGui
+
+local MiniCorner = Instance.new("UICorner")
+MiniCorner.CornerRadius = UDim.new(0, 8)
+MiniCorner.Parent = MiniBtn
+
+local MiniStroke = Instance.new("UIStroke")
+MiniStroke.Color = Color3.fromRGB(160, 32, 240)
+MiniStroke.Thickness = 2
+MiniStroke.Parent = MiniBtn
+
+-- Helper: keycode to readable name
+local function keyName(key)
+    if not key then return "?" end
+    local name = tostring(key):gsub("Enum.KeyCode.", "")
+    return name
+end
+
+local function updateKeyBtn()
+    if waitingForKey then
+        KeyBtn.Text = "Press any key..."
+        KeyBtn.TextColor3 = Color3.fromRGB(255, 200, 100)
+    else
+        KeyBtn.Text = "Key: " .. keyName(RETURN_KEY)
+        KeyBtn.TextColor3 = Color3.fromRGB(200, 160, 255)
+    end
+end
+
+-- Player button template
+local function createPlayerButton(player)
+    local btn = Instance.new("TextButton")
+    btn.Name = player.Name
+    btn.Size = UDim2.new(1, -8, 0, 28)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    btn.Text = player.DisplayName ~= player.Name and (player.DisplayName .. " (@" .. player.Name .. ")") or player.Name
+    btn.TextColor3 = Color3.fromRGB(220, 220, 220)
+    btn.TextSize = 13
+    btn.Font = Enum.Font.Gotham
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.AutoButtonColor = true
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 8)
+    pad.Parent = btn
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 4)
+    corner.Parent = btn
+
+    btn.MouseButton1Click:Connect(function()
+        local char = LocalPlayer.Character
+        local targetChar = player.Character
+        if char and char:FindFirstChild("HumanoidRootPart") and targetChar and targetChar:FindFirstChild("HumanoidRootPart") then
+            lastPosition = char.HumanoidRootPart.CFrame
+            char.HumanoidRootPart.CFrame = targetChar.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0)
+        end
+    end)
+
+    return btn
+end
+
+-- Refresh player list
+local function refreshList()
+    for _, child in ipairs(Scrolling:GetChildren()) do
+        if child:IsA("TextButton") then
+            child:Destroy()
+        end
+    end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            local btn = createPlayerButton(player)
+            btn.Parent = Scrolling
+        end
+    end
+end
+
+refreshList()
+
+Players.PlayerAdded:Connect(function(player)
+    task.wait(0.5)
+    if player ~= LocalPlayer then
+        local existing = Scrolling:FindFirstChild(player.Name)
+        if not existing then
+            local btn = createPlayerButton(player)
+            btn.Parent = Scrolling
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    local btn = Scrolling:FindFirstChild(player.Name)
+    if btn then
+        btn:Destroy()
+    end
+end)
+
+-- Dragging
+TitleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isDragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+    end
+end)
+
+TitleBar.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isDragging = false
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if isDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+        MiniBtn.Position = MainFrame.Position
+    end
+end)
+
+-- Minimize / Restore
+MinBtn.MouseButton1Click:Connect(function()
+    isMinimized = true
+    MainFrame.Visible = false
+    MiniBtn.Visible = true
+    MiniBtn.Position = MainFrame.Position
+end)
+
+MiniBtn.MouseButton1Click:Connect(function()
+    isMinimized = false
+    MainFrame.Visible = true
+    MiniBtn.Visible = false
+    MainFrame.Position = MiniBtn.Position
+end)
+
+-- Keybind button click -> wait for key
+KeyBtn.MouseButton1Click:Connect(function()
+    if waitingForKey then return end
+    waitingForKey = true
+    updateKeyBtn()
+end)
+
+-- Capture key for keybind + return teleport
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+
+    if waitingForKey then
+        if input.UserInputType == Enum.UserInputType.Keyboard then
+            RETURN_KEY = input.KeyCode
+            waitingForKey = false
+            updateKeyBtn()
+        end
+        return
+    end
+
+    if input.KeyCode == RETURN_KEY then
+        returnHeld = true
+        if lastPosition and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = lastPosition
+        end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == RETURN_KEY then
+        returnHeld = false
+    end
+end)
+
+-- Continuous return while held
+RunService.Heartbeat:Connect(function()
+    if returnHeld and lastPosition and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = lastPosition
+    end
+end)
+
+updateKeyBtn()
+print("[TeleportPanel] loaded by nln")
